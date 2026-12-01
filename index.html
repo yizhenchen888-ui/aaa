@@ -1,0 +1,188 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>抽籤小遊戲</title>
+<style>
+:root{
+  --bg:#1c2624; --panel:#26332f; --ink:#f1ead8; --muted:#9fb0a8;
+  --red:#c8372d; --bamboo:#d9b878; --bamboo-d:#a98544; --line:#3a4a44;
+}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{
+  background:var(--bg); color:var(--ink);
+  font-family:"Noto Serif TC","Songti TC","PMingLiU","Microsoft JhengHei",serif;
+  min-height:100vh; display:flex; flex-direction:column; align-items:center;
+  padding:24px 16px 48px; line-height:1.6;
+}
+h1{font-size:28px; letter-spacing:.3em; margin:8px 0 4px; font-weight:700}
+.sub{color:var(--muted); margin:0 0 20px; font-size:15px}
+main{width:100%; max-width:860px; display:grid; grid-template-columns:1fr 1fr; gap:20px}
+@media(max-width:700px){main{grid-template-columns:1fr}}
+.stage{
+  background:var(--panel); border:1px solid var(--line); border-radius:14px;
+  display:flex; flex-direction:column; align-items:center; padding:20px 16px 24px;
+  min-height:460px; position:relative; overflow:hidden;
+}
+.scene{position:relative; width:180px; height:340px; margin-top:auto}
+/* 籤筒 */
+.tube{
+  position:absolute; bottom:0; left:20px; width:140px; height:190px;
+  background:linear-gradient(90deg,#8e2a22,var(--red) 40%,#a82f26);
+  border-radius:8px 8px 22px 22px; z-index:3;
+  display:flex; align-items:center; justify-content:center;
+  box-shadow:inset 0 -14px 0 rgba(0,0,0,.18);
+  transform-origin:50% 100%;
+}
+.tube span{
+  writing-mode:vertical-rl; font-size:34px; font-weight:700; color:var(--bamboo);
+  letter-spacing:.2em;
+}
+.tube::before{ /* rim */
+  content:""; position:absolute; top:-6px; left:-6px; right:-6px; height:14px;
+  background:#6f1f19; border-radius:6px;
+}
+.bundle{position:absolute; bottom:180px; left:0; width:180px; height:90px; z-index:2}
+.bundle i{
+  position:absolute; bottom:0; width:12px; border-radius:3px 3px 0 0;
+  background:linear-gradient(90deg,var(--bamboo-d),var(--bamboo));
+}
+.bundle i:nth-child(1){left:42px;height:70px;transform:rotate(-8deg)}
+.bundle i:nth-child(2){left:60px;height:84px;transform:rotate(-3deg)}
+.bundle i:nth-child(3){left:78px;height:76px;transform:rotate(2deg)}
+.bundle i:nth-child(4){left:96px;height:88px;transform:rotate(6deg)}
+.bundle i:nth-child(5){left:114px;height:72px;transform:rotate(10deg)}
+.stick{
+  position:absolute; left:84px; width:30px; height:230px; bottom:150px; z-index:1;
+  background:linear-gradient(90deg,var(--bamboo-d),var(--bamboo) 50%,var(--bamboo-d));
+  border-radius:4px 4px 0 0; display:flex; justify-content:center; padding-top:10px;
+  transition:transform .8s cubic-bezier(.2,.9,.3,1.1), opacity .3s;
+  transform:translateY(0); opacity:0;
+}
+.stick.out{transform:translateY(-70px); opacity:1; z-index:4}
+.stick b{
+  writing-mode:vertical-rl; color:#7d1c15; font-size:18px; letter-spacing:.1em;
+  max-height:200px; overflow:hidden; white-space:nowrap;
+}
+.shake{animation:shake .12s linear 0s 8}
+@keyframes shake{
+  0%{transform:rotate(-7deg) translateX(-3px)} 50%{transform:rotate(7deg) translateX(3px)} 100%{transform:rotate(-7deg) translateX(-3px)}
+}
+.result{
+  min-height:70px; text-align:center; margin:4px 0 14px;
+}
+.result .name{font-size:34px; font-weight:700; color:var(--bamboo)}
+.result .hint{color:var(--muted); font-size:15px}
+button{
+  font:inherit; cursor:pointer; border:0; border-radius:10px; padding:12px 28px;
+  background:var(--red); color:#fff; font-size:18px; letter-spacing:.2em; font-weight:700;
+}
+button:hover{background:#d9433a}
+button:disabled{opacity:.5; cursor:not-allowed}
+button:focus-visible,textarea:focus-visible,input:focus-visible{outline:3px solid var(--bamboo); outline-offset:2px}
+.ghost{background:transparent; border:1px solid var(--line); color:var(--muted); font-size:14px; padding:6px 14px; letter-spacing:0}
+.ghost:hover{background:var(--line); color:var(--ink)}
+.side{background:var(--panel); border:1px solid var(--line); border-radius:14px; padding:20px}
+.side h2{font-size:17px; margin:0 0 8px}
+textarea{
+  width:100%; height:170px; resize:vertical; background:var(--bg); color:var(--ink);
+  border:1px solid var(--line); border-radius:8px; padding:10px; font:inherit; font-size:16px;
+}
+.row{display:flex; align-items:center; justify-content:space-between; gap:8px; margin:10px 0 18px; flex-wrap:wrap}
+label{display:flex; align-items:center; gap:8px; font-size:15px; cursor:pointer}
+ol{margin:0; padding-left:1.4em; max-height:150px; overflow:auto; font-size:16px}
+.empty{color:var(--muted); font-size:15px; margin:0}
+@media(prefers-reduced-motion:reduce){.shake{animation:none}.stick{transition:none}}
+</style>
+</head>
+<body>
+<h1>抽籤小遊戲</h1>
+<p class="sub">在右邊填好選項，搖一搖籤筒，讓籤替你決定。</p>
+<main>
+  <section class="stage" aria-live="polite">
+    <div class="result" id="result"><div class="hint">按下「搖籤」開始</div></div>
+    <div class="scene">
+      <div class="stick" id="stick"><b id="stickText"></b></div>
+      <div class="bundle"><i></i><i></i><i></i><i></i><i></i></div>
+      <div class="tube" id="tube"><span>籤</span></div>
+    </div>
+    <div style="margin-top:20px"><button id="draw">搖籤</button></div>
+  </section>
+
+  <section class="side">
+    <h2>選項（一行一個）</h2>
+    <textarea id="items" aria-label="抽籤選項"></textarea>
+    <div class="row">
+      <label><input type="checkbox" id="noRepeat" checked> 抽過的不再放回</label>
+      <button class="ghost" id="reset">重置籤筒</button>
+    </div>
+    <h2>抽籤紀錄</h2>
+    <ol id="history"></ol>
+    <p class="empty" id="emptyHistory">還沒有紀錄。</p>
+  </section>
+</main>
+
+<script>
+const $ = id => document.getElementById(id);
+const itemsEl = $('items'), drawBtn = $('draw'), tube = $('tube'), stick = $('stick');
+let pool = [], history = [], busy = false;
+
+itemsEl.value = ['小明','小華','小美','小強','小玲'].join('\n');
+
+function parse(){
+  return itemsEl.value.split('\n').map(s => s.trim()).filter(Boolean);
+}
+function resetPool(){
+  pool = parse();
+  history = [];
+  renderHistory();
+  $('result').innerHTML = '<div class="hint">籤筒裝好了，共 ' + pool.length + ' 支籤</div>';
+  stick.classList.remove('out');
+}
+function renderHistory(){
+  const ol = $('history');
+  ol.innerHTML = '';
+  history.forEach(h => { const li = document.createElement('li'); li.textContent = h; ol.appendChild(li); });
+  $('emptyHistory').style.display = history.length ? 'none' : 'block';
+}
+
+function draw(){
+  if (busy) return;
+  const all = parse();
+  if (!all.length){ $('result').innerHTML = '<div class="hint">請先在右邊填入選項</div>'; return; }
+  const noRepeat = $('noRepeat').checked;
+  let source = noRepeat ? pool.filter(p => all.includes(p)) : all;
+  if (noRepeat && !source.length){
+    $('result').innerHTML = '<div class="hint">籤已經抽完了，按「重置籤筒」重新開始</div>';
+    return;
+  }
+  busy = true; drawBtn.disabled = true;
+  stick.classList.remove('out');
+  $('result').innerHTML = '<div class="hint">搖啊搖……</div>';
+  tube.classList.add('shake');
+  setTimeout(() => {
+    tube.classList.remove('shake');
+    const pick = source[Math.floor(Math.random() * source.length)];
+    if (noRepeat) pool.splice(pool.indexOf(pick), 1);
+    $('stickText').textContent = pick;
+    stick.classList.add('out');
+    setTimeout(() => {
+      $('result').innerHTML = '<div class="name"></div>';
+      $('result').firstChild.textContent = pick;
+      history.unshift(pick);
+      renderHistory();
+      busy = false; drawBtn.disabled = false;
+    }, 800);
+  }, 1000);
+}
+
+drawBtn.addEventListener('click', draw);
+$('reset').addEventListener('click', resetPool);
+itemsEl.addEventListener('change', resetPool);
+$('noRepeat').addEventListener('change', resetPool);
+resetPool();
+</script>
+</body>
+</html>
